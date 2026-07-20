@@ -1,13 +1,13 @@
 """Live monitor for unusual volume + volatility on the watchlist.
 
 Architecture:
-- Main thread: Tkinter UI (dashboard window).
+- Main thread: parked (console_ui.run) so the process stays alive.
 - Background thread: asyncio event loop running the scanner.
-- Scanner pushes status/alerts into the UI via a thread-safe queue.
+- Status/alerts stream to the console logger (captured by the host's logs).
 
 The scanner builds 20-day baselines once, then polls Alpaca's batched
 "latest bars" endpoint every POLL_INTERVAL_SECONDS, evaluates each new minute
-bar against RVOL/z-score/ATR/%-move rules, and fires Discord + UI alerts.
+bar against RVOL/z-score/ATR/%-move rules, and fires Discord alerts.
 """
 import asyncio
 import logging
@@ -21,16 +21,10 @@ import notify
 from detection import Baseline, build_baseline, evaluate, in_active_window, market_open_now
 from market_data import MarketDataClient
 from options import TradierClient
-# Tkinter dashboard for desktop runs; on a headless host (Render — no display,
-# no _tkinter) importing `ui` raises ImportError, so fall back to a no-op UI and
-# let the scanner run as a pure background service. Force it with HEADLESS=1.
-import os
-try:
-    if os.environ.get("HEADLESS") == "1":
-        raise ImportError("HEADLESS=1 requested")
-    from ui import ScannerUI, UILogHandler
-except ImportError:
-    from headless_ui import ScannerUI, UILogHandler
+# Runs as a pure background service — no desktop UI. ScannerUI/UILogHandler are
+# no-op shims so the scanner's status calls stay valid; all output goes to the
+# console logger (captured by Render's logs).
+from console_ui import ScannerUI, UILogHandler
 
 ET = pytz.timezone("America/New_York")
 log = logging.getLogger("scanner")
