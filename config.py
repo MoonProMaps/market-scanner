@@ -10,7 +10,10 @@ ALPACA_API_KEY_ID = os.environ.get("ALPACA_API_KEY_ID", "").strip()
 ALPACA_API_SECRET_KEY = os.environ.get("ALPACA_API_SECRET_KEY", "").strip()
 TRADIER_API_KEY = os.environ.get("TRADIER_API_KEY", "").strip()
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
-WATCHLIST_PATH = os.environ.get("WATCHLIST_PATH", str(ROOT / "watchlist.txt"))
+# Full optionable list ships in the repo. A bare filename in WATCHLIST_PATH is
+# resolved against this folder (see load_watchlist), so the same value works on
+# any host; an absolute path is honored as-is for custom local lists.
+WATCHLIST_PATH = os.environ.get("WATCHLIST_PATH", "optionable.csv")
 
 # Contract suggestion (Tradier). Target delta window for the picked option.
 CONTRACT_DELTA_LO = float(os.environ.get("CONTRACT_DELTA_LO", 0.20))
@@ -93,7 +96,11 @@ BASELINE_CACHE_DIR.mkdir(exist_ok=True)
 
 def load_watchlist() -> list[str]:
     """Load tickers from WATCHLIST_PATH. One ticker per line (.txt or .csv with a single column)."""
+    # Relative paths resolve against this folder so the bundled list is found
+    # regardless of the process working directory (Render runs from repo root).
     path = Path(WATCHLIST_PATH)
+    if not path.is_absolute():
+        path = ROOT / path
     tickers: list[str] = []
     seen: set[str] = set()
     for line in path.read_text().splitlines():
