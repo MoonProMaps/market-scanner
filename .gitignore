@@ -1,0 +1,11 @@
+.env
+.env.pre-ingest.bak
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+baseline_cache/
+.vscode/
+.idea/
+.claude/
