@@ -21,7 +21,16 @@ import notify
 from detection import Baseline, build_baseline, evaluate, in_active_window, market_open_now
 from market_data import MarketDataClient
 from options import TradierClient
-from ui import ScannerUI, UILogHandler
+# Tkinter dashboard for desktop runs; on a headless host (Render — no display,
+# no _tkinter) importing `ui` raises ImportError, so fall back to a no-op UI and
+# let the scanner run as a pure background service. Force it with HEADLESS=1.
+import os
+try:
+    if os.environ.get("HEADLESS") == "1":
+        raise ImportError("HEADLESS=1 requested")
+    from ui import ScannerUI, UILogHandler
+except ImportError:
+    from headless_ui import ScannerUI, UILogHandler
 
 ET = pytz.timezone("America/New_York")
 log = logging.getLogger("scanner")
