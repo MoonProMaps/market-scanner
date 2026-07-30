@@ -20,6 +20,7 @@ import config
 import notify
 from detection import Baseline, build_baseline, evaluate, in_active_window, market_open_now
 from market_data import MarketDataClient
+from market_hours import is_trading_day, next_open, seconds_until_next_open
 from options import TradierClient
 # Runs as a pure background service — no desktop UI. ScannerUI/UILogHandler are
 # no-op shims so the scanner's status calls stay valid; all output goes to the
@@ -193,8 +194,9 @@ async def recap_loop(daily_hits):
             daily_hits.clear()
             ledger_date = now.date()
             posted = False
-        # Fire once, on a weekday, in the minute window after the target time.
-        if (not posted and now.weekday() < 5
+        # Fire once, on a day the market actually traded, in the window after
+        # the target time. A bare weekday test also recaps on holidays.
+        if (not posted and is_trading_day(now.date())
                 and (now.hour, now.minute) >= (rh, rm) and now.hour < 17):
             posted = True
             top5 = sorted(daily_hits.values(), key=lambda s: s.premium, reverse=True)[:5]
@@ -208,11 +210,15 @@ async def price_loop(client, active, buffers, baselines, last_alert_t, ui):
     while True:
         now_et = datetime.now(ET)
         if not in_active_window(now_et):
+            # Idle to the next open rather than ticking every minute — over a
+            # weekend or holiday that is thousands of pointless wake-ups.
+            idle = seconds_until_next_open(now_et)
             ui.post_event("status", phase="sleeping",
-                text=f"Market closed ({now_et.strftime('%H:%M ET')}) — sleeping",
+                text=f"Market closed ({now_et.strftime('%a %H:%M ET')}) — "
+                     f"next open {next_open(now_et).strftime('%a %H:%M ET')}",
                 tickers=len(active),
                 last_poll=datetime.now().strftime("%H:%M:%S"))
-            await asyncio.sleep(60)
+            await asyncio.sleep(idle)
             continue
 
         ui.post_event("status", phase="polling",
@@ -240,7 +246,7 @@ async def uoa_loop(tradier, tickers, ui, daily_hits):
     while True:
         now_et = datetime.now(ET)
         if not market_open_now(now_et):
-            await asyncio.sleep(60)
+            await asyncio.sleep(seconds_until_next_open(now_et))
             continue
 
         # 1) Collect all qualifying hits this pass.

@@ -11,41 +11,34 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-import pytz
-
 import config
+import market_hours
 from market_data import MarketDataClient
+from market_hours import ET, minute_of_day
 
 log = logging.getLogger(__name__)
 
-ET = pytz.timezone("America/New_York")
-MARKET_OPEN = (9, 30)
-MARKET_CLOSE = (16, 0)
+MARKET_OPEN = market_hours.REGULAR_OPEN
+MARKET_CLOSE = market_hours.REGULAR_CLOSE
 
 
 def epoch_ms_to_et(ts_ms: int) -> datetime:
     return datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc).astimezone(ET)
 
 
-def minute_of_day(dt: datetime) -> int:
-    """Minutes since midnight ET — used as the time-of-day key."""
-    return dt.hour * 60 + dt.minute
-
-
 def in_active_window(now_et: datetime) -> bool:
-    open_min = MARKET_OPEN[0] * 60 + MARKET_OPEN[1] + config.SKIP_FIRST_MINUTES
-    close_min = MARKET_CLOSE[0] * 60 + MARKET_CLOSE[1] - config.SKIP_LAST_MINUTES
-    return open_min <= minute_of_day(now_et) < close_min
+    """Session trimmed by the configured open/close margins. Calendar-aware:
+    weekends, holidays and early closes are all closed."""
+    return market_hours.in_active_window(
+        now_et,
+        skip_first=config.SKIP_FIRST_MINUTES,
+        skip_last=config.SKIP_LAST_MINUTES,
+    )
 
 
 def market_open_now(now_et: datetime) -> bool:
-    """Full regular session 9:30–16:00 ET, Mon–Fri (no skip windows).
-    Used by the UOA scan, which wants early-session flow too."""
-    if now_et.weekday() >= 5:  # Sat/Sun
-        return False
-    open_min = MARKET_OPEN[0] * 60 + MARKET_OPEN[1]
-    close_min = MARKET_CLOSE[0] * 60 + MARKET_CLOSE[1]
-    return open_min <= minute_of_day(now_et) < close_min
+    """Full regular session, no skip margins — the UOA scan wants early flow."""
+    return market_hours.market_open_now(now_et)
 
 
 @dataclass
