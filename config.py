@@ -47,6 +47,35 @@ UOA_MIN_PREMIUM = float(os.environ.get("UOA_MIN_PREMIUM", 10_000_000))  # $ trad
 UOA_MAX_DELTA = float(os.environ.get("UOA_MAX_DELTA", 0.50))
 # Premium at/above this gets the "GOLDEN" tag — the absolute monster prints.
 UOA_GOLDEN_PREMIUM = float(os.environ.get("UOA_GOLDEN_PREMIUM", 25_000_000))
+
+# ── Mag 7 gate ─────────────────────────────────────────────
+# The mega caps trip the thresholds most days purely on their own size, which
+# buries the smaller names the scanner exists to surface. So nothing from these
+# tickers goes out unless it is a GOLDEN print (premium >= UOA_GOLDEN_PREMIUM).
+# A price/volume spike carries no premium and therefore never qualifies.
+# GOOG and GOOGL are both listed — Alphabet trades under two share classes.
+MAG7 = {
+    s.strip().upper()
+    for s in os.environ.get(
+        "MAG7_TICKERS", "AAPL,MSFT,NVDA,GOOGL,GOOG,AMZN,META,TSLA"
+    ).split(",")
+    if s.strip()
+}
+MAG7_GOLDEN_ONLY = os.environ.get("MAG7_GOLDEN_ONLY", "true").strip().lower() == "true"
+
+
+def passes_mag7_gate(ticker: str, premium: float | None = None) -> bool:
+    """False when an alert must be dropped for being a non-GOLDEN Mag 7 name.
+
+    `premium` is the UOA premium in dollars; pass None for alerts that have no
+    premium (price/volume spikes), which is what makes them never pass the gate
+    for a Mag 7 ticker.
+    """
+    if not MAG7_GOLDEN_ONLY:
+        return True
+    if ticker.strip().upper() not in MAG7:
+        return True
+    return premium is not None and premium >= UOA_GOLDEN_PREMIUM
 # Conviction: dominant side (calls or puts) must own at least this share of the
 # qualifying premium on the chain — otherwise flow is two-sided/hedged, skip.
 UOA_DOMINANCE = float(os.environ.get("UOA_DOMINANCE", 0.70))

@@ -113,6 +113,13 @@ def format_signal(s: Signal) -> str:
 async def send(s: Signal) -> None:
     """Fire the spike alert immediately. The contract lookup is scheduled as a
     separate background task so it NEVER delays the alert."""
+    # A spike has no premium, so a Mag 7 name can never clear the gate here.
+    # Returning before the combo tracker also keeps the spike out of any later
+    # Double Signal for that ticker.
+    if not config.passes_mag7_gate(s.ticker):
+        log.info("MAG7 GATE: dropped %s spike (not a GOLDEN print)", s.ticker)
+        return
+
     msg = format_signal(s)
 
     if _ui is not None:
@@ -308,6 +315,11 @@ async def send_combo(s: Signal, u: UOASignal) -> None:
 
 
 async def send_uoa(u: UOASignal) -> None:
+    if not config.passes_mag7_gate(u.ticker, u.premium):
+        log.info("MAG7 GATE: dropped %s UOA $%.0f (below the $%.0f GOLDEN bar)",
+                 u.ticker, u.premium, config.UOA_GOLDEN_PREMIUM)
+        return
+
     msg = format_uoa(u)
 
     if _ui is not None:

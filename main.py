@@ -263,7 +263,11 @@ async def uoa_loop(tradier, tickers, ui, daily_hits):
                 found.append(sig)
 
         # Feed the daily ledger — keep the biggest premium seen per contract.
+        # Gated Mag 7 hits are skipped, or a name we refused to alert on would
+        # walk straight back into the 3:50 recap.
         for sig in found:
+            if not config.passes_mag7_gate(sig.ticker, sig.premium):
+                continue
             prev = daily_hits.get(sig.contract)
             if prev is None or sig.premium > prev.premium:
                 daily_hits[sig.contract] = sig
