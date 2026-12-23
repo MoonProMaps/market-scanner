@@ -113,11 +113,10 @@ def format_signal(s: Signal) -> str:
 async def send(s: Signal) -> None:
     """Fire the spike alert immediately. The contract lookup is scheduled as a
     separate background task so it NEVER delays the alert."""
-    # A spike has no premium, so a Mag 7 name can never clear the gate here.
-    # Returning before the combo tracker also keeps the spike out of any later
-    # Double Signal for that ticker.
+    # Mag 7 spikes go out unless MAG7_SPIKES is off. When it is, returning before
+    # the combo tracker also keeps the spike out of any later Double Signal.
     if not config.passes_mag7_gate(s.ticker):
-        log.info("MAG7 GATE: dropped %s spike (not a GOLDEN print)", s.ticker)
+        log.info("MAG7 GATE: dropped %s spike (MAG7_SPIKES is off)", s.ticker)
         return
 
     msg = format_signal(s)

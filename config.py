@@ -50,9 +50,11 @@ UOA_GOLDEN_PREMIUM = float(os.environ.get("UOA_GOLDEN_PREMIUM", 25_000_000))
 
 # ── Mag 7 gate ─────────────────────────────────────────────
 # The mega caps trip the thresholds most days purely on their own size, which
-# buries the smaller names the scanner exists to surface. So nothing from these
-# tickers goes out unless it is a GOLDEN print (premium >= UOA_GOLDEN_PREMIUM).
-# A price/volume spike carries no premium and therefore never qualifies.
+# buries the smaller names the scanner exists to surface. So options flow from
+# these tickers only goes out as a GOLDEN print (premium >= UOA_GOLDEN_PREMIUM).
+# Price/volume spikes are let through since 2026-12-23 (the owner): a spike is
+# what makes a Snapback on the site, and a watched NVDA should alert like any
+# other name. MAG7_SPIKES=false holds them back again.
 # GOOG and GOOGL are both listed — Alphabet trades under two share classes.
 MAG7 = {
     s.strip().upper()
@@ -62,20 +64,23 @@ MAG7 = {
     if s.strip()
 }
 MAG7_GOLDEN_ONLY = os.environ.get("MAG7_GOLDEN_ONLY", "true").strip().lower() == "true"
+MAG7_SPIKES = os.environ.get("MAG7_SPIKES", "true").strip().lower() == "true"
 
 
 def passes_mag7_gate(ticker: str, premium: float | None = None) -> bool:
-    """False when an alert must be dropped for being a non-GOLDEN Mag 7 name.
+    """False when a Mag 7 alert must be dropped.
 
-    `premium` is the UOA premium in dollars; pass None for alerts that have no
-    premium (price/volume spikes), which is what makes them never pass the gate
-    for a Mag 7 ticker.
+    `premium` is the UOA premium in dollars, and must reach GOLDEN. Pass None
+    for alerts that have no premium (price/volume spikes): those follow
+    MAG7_SPIKES instead.
     """
     if not MAG7_GOLDEN_ONLY:
         return True
     if ticker.strip().upper() not in MAG7:
         return True
-    return premium is not None and premium >= UOA_GOLDEN_PREMIUM
+    if premium is None:
+        return MAG7_SPIKES
+    return premium >= UOA_GOLDEN_PREMIUM
 # Conviction: dominant side (calls or puts) must own at least this share of the
 # qualifying premium on the chain — otherwise flow is two-sided/hedged, skip.
 UOA_DOMINANCE = float(os.environ.get("UOA_DOMINANCE", 0.70))

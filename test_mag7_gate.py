@@ -24,7 +24,7 @@ GOLD = config.UOA_GOLDEN_PREMIUM
 print("── the predicate ──")
 print(f"   GOLDEN bar = ${GOLD:,.0f};  Mag 7 = {sorted(config.MAG7)}")
 for t in ("AAPL", "MSFT", "NVDA", "GOOGL", "GOOG", "AMZN", "META", "TSLA"):
-    check(f"{t} spike (no premium) blocked", config.passes_mag7_gate(t), False)
+    check(f"{t} spike (no premium) passes", config.passes_mag7_gate(t), True)
     check(f"{t} UOA just under GOLDEN blocked", config.passes_mag7_gate(t, GOLD - 1), False)
     check(f"{t} UOA at GOLDEN passes", config.passes_mag7_gate(t, GOLD), True)
     check(f"{t} UOA over GOLDEN passes", config.passes_mag7_gate(t, GOLD * 2), True)
@@ -35,14 +35,21 @@ for t in ("AMD", "PLTR", "COIN", "SPY", "NFLX", "AVGO", "SMCI"):
     check(f"{t} tiny UOA passes", config.passes_mag7_gate(t, 1), True)
 
 print("\n── case and whitespace don't leak past the gate ──")
-check("lowercase aapl blocked", config.passes_mag7_gate("aapl"), False)
-check("padded ' TSLA ' blocked", config.passes_mag7_gate(" TSLA "), False)
+check("lowercase aapl small UOA blocked", config.passes_mag7_gate("aapl", 1), False)
+check("padded ' TSLA ' small UOA blocked", config.passes_mag7_gate(" TSLA ", 1), False)
 
 print("\n── the kill switch ──")
 config.MAG7_GOLDEN_ONLY = False
 check("disabled: AAPL spike passes", config.passes_mag7_gate("AAPL"), True)
 check("disabled: AAPL small UOA passes", config.passes_mag7_gate("AAPL", 1), True)
 config.MAG7_GOLDEN_ONLY = True
+
+print("\n── spikes switched back off ──")
+config.MAG7_SPIKES = False
+check("MAG7_SPIKES off: AAPL spike blocked", config.passes_mag7_gate("AAPL"), False)
+check("MAG7_SPIKES off: AAPL GOLDEN UOA still passes", config.passes_mag7_gate("AAPL", GOLD), True)
+check("MAG7_SPIKES off: AMD spike passes", config.passes_mag7_gate("AMD"), True)
+config.MAG7_SPIKES = True
 
 # ── route 1 + 2: does anything actually reach Discord? ──────────────────────
 posted: list[str] = []
@@ -95,7 +102,7 @@ def uoa(ticker, premium):
 
 
 print("\n── route 1: spike alerts ──")
-for t, want_sent in [("AAPL", 0), ("TSLA", 0), ("AMD", 1)]:
+for t, want_sent in [("AAPL", 1), ("TSLA", 1), ("AMD", 1)]:
     posted.clear()
     asyncio.run(notify.send(spike(t)))
     check(f"{t} spike posts", len(posted), want_sent)
